@@ -52,6 +52,22 @@ const FUNCTIONS = [
   { value: 'carry', label: 'Carry & Care' },
 ];
 
+// Privacy policy and Terms pages share one shape.
+function legal(key: string, label: string, path: string): DocDef {
+  return {
+    key, label, group: 'Pages', path,
+    description: `The ${label} page. Have the final text checked by Presto Industries (Exports)' legal adviser.`,
+    fields: [
+      ...seo, t('kicker', 'Section label'), t('title', 'Heading'), t('updated', 'Last updated'),
+      ta('notice', 'Notice above the text', 'Leave empty once the final text is approved.'),
+      {
+        name: 'sections', label: 'Sections', type: 'list', itemTitle: 'heading',
+        fields: [t('heading', 'Heading'), { name: 'body', label: 'Text', type: 'longtext', help: 'Blank line = new paragraph. Start a line with "- " for a bullet.' }],
+      },
+    ],
+  };
+}
+
 export const docs: DocDef[] = [
   {
     key: 'global.seo', label: 'SEO & site title', group: 'Site-wide', path: '/',
@@ -111,7 +127,15 @@ export const docs: DocDef[] = [
     fields: [...[t('kicker', 'Section label'), t('title', 'Heading'), ta('sub', 'Intro text')], t('ctaLabel', 'Button text')],
   },
   { key: 'home.technology', label: '03 · Flexinite®', group: 'Home page', path: '/#technology', description: 'Image and text row about Flexinite®.', fields: featureRow },
-  { key: 'home.masterclass', label: '04 · Masterclass', group: 'Home page', path: '/#masterclass', description: 'Image and text row about the Masterclass and kits.', fields: featureRow },
+  {
+    key: 'home.masterclass', label: '04 · Masterclass', group: 'Home page', path: '/#masterclass',
+    description: 'Image and text row about the Masterclass and kits, with the certificate note.',
+    fields: [
+      ...featureRow,
+      t('credentialTitle', 'Certificate note — heading'),
+      ta('credentialText', 'Certificate note — text', 'Use the approved wording: a PEGASUS® course certificate, not a trade qualification.'),
+    ],
+  },
   {
     key: 'home.whoWeServe', label: '05 · Who we serve', group: 'Home page', path: '/#who-we-serve',
     description: 'Audience icons row.',
@@ -140,11 +164,13 @@ export const docs: DocDef[] = [
   },
   {
     key: 'about.page', label: 'About Us', group: 'Pages', path: '/about',
-    description: 'Brand belief, brand statement and the "Our story" timeline.',
+    description: 'Brand belief, brand statement, Vision & Mission and the "Our story" timeline.',
     fields: [
       ...seo, t('kicker', 'Section label'), t('title', 'Heading'), img('image', 'Image'),
       { name: 'belief', label: 'Brand belief', type: 'longtext', help: 'Blank line = new paragraph.' },
       t('statementTitle', 'Brand statement heading'), ta('statement', 'Brand statement'),
+      t('visionTitle', 'Vision heading'), ta('vision', 'Vision'),
+      t('missionTitle', 'Mission heading'), ta('mission', 'Mission'),
       t('timelineTitle', 'Timeline heading'),
       { name: 'timeline', label: 'Timeline', type: 'list', itemTitle: 'year', fields: [t('year', 'Year'), ta('text', 'Text')] },
     ],
@@ -173,6 +199,7 @@ export const docs: DocDef[] = [
       ...seo, t('kicker', 'Section label'), t('title', 'Heading'), ta('intro', 'Intro text'),
       { name: 'advantages', label: 'Advantage cards', type: 'list', itemTitle: 'title', fields: [t('title', 'Title'), ta('text', 'Text')] },
       t('enquiryLabel', 'Enquiry button text (product page)'),
+      t('rangeKicker', 'Range table — label'), t('rangeTitle', 'Range table — heading'), ta('rangeIntro', 'Range table — intro'),
       {
         name: 'functions', label: 'Functions', type: 'list', itemTitle: 'name',
         help: 'Keep the IDs (detangle, cut, colour, barber, finish, carry) — combs refer to them.',
@@ -191,12 +218,15 @@ export const docs: DocDef[] = [
           { name: 'function', label: 'Function', type: 'select', options: FUNCTIONS },
           { name: 'hairTypes', label: 'Hair types', type: 'strings', help: 'One per line: fine, medium, thick, curly or all.' },
           t('size', 'Size', 'e.g. 18.5 cm'),
-          ta('description', 'Description'),
+          ta('description', 'Use line', 'The catalogue\'s one line, e.g. "fast, clean horizontal sectioning before a cut".'),
+          t('detail', 'Detail line', 'Optional, e.g. "Fine teeth one end, wide the other".'),
           img('image', 'Image'),
         ],
       },
     ],
   },
+  legal('legal.privacy', 'Privacy policy', '/privacy'),
+  legal('legal.terms', 'Terms of use', '/terms'),
 ];
 
 export type Content = Record<string, unknown>;
