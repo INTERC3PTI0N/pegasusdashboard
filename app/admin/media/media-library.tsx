@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { MediaThumb } from '@/components/admin/media-thumb';
 
 interface Item {
   id: string;
@@ -327,24 +328,26 @@ export function MediaLibrary({ items }: { items: Item[] }) {
                 <span className="font-normal text-muted-foreground">{list.length}</span>
               </h3>
             )}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {list.map((m) => {
                 const src = `/api/site/media/${m.id}`;
                 const isSel = selected.has(m.id);
                 return (
                   <Card key={m.id} className={`gap-0 overflow-hidden py-0 ${isSel ? 'ring-2 ring-primary' : ''}`}>
-                    <div className="relative aspect-[4/3] bg-white">
-                      {m.contentType.startsWith('video/') ? (
-                        <video src={src} muted controls preload="metadata" className="size-full object-cover" />
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={src} alt={m.title} loading="lazy" className="size-full object-contain" />
-                      )}
+                    <div className="relative">
+                      <MediaThumb
+                        src={src}
+                        alt={m.title}
+                        video={m.contentType.startsWith('video/')}
+                        comb={m.folder === 'Combs' || m.folder.startsWith('Combs/')}
+                        controls
+                        className="aspect-[4/3] border-b"
+                      />
                       <label className="absolute left-2 top-2 flex size-6 cursor-pointer items-center justify-center rounded bg-background/90 shadow-sm">
                         <input type="checkbox" checked={isSel} onChange={() => toggle(m.id)} aria-label={`Select ${m.title}`} />
                       </label>
                     </div>
-                    <div className="space-y-2 border-t p-3">
+                    <div className="space-y-2 p-3">
                       <p className="truncate text-sm font-medium" title={m.title}>
                         {m.title}
                       </p>

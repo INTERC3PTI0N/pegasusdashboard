@@ -7,6 +7,7 @@ import { uploadMedia, listMediaForPicker } from '@/app/admin/site/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { MediaThumb } from './media-thumb';
 
 /**
  * Form generated from a Field[] schema (website blocks, courses). Lists can be added to,
@@ -78,12 +79,7 @@ function MediaField({
       <div className="flex gap-3">
         <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
           {src ? (
-            isVideo ? (
-              <video src={src} muted className="size-full object-cover" />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={src} alt="" className="size-full object-cover" />
-            )
+            <MediaThumb src={src} alt="" video={isVideo} className="size-full" />
           ) : (
             <Images className="size-5 text-muted-foreground" />
           )}
@@ -155,14 +151,15 @@ function MediaField({
                   onChange(m.path);
                   setLibrary(null);
                 }}
-                className="aspect-square overflow-hidden rounded border bg-white hover:ring-2 hover:ring-primary"
+                className="overflow-hidden rounded border hover:ring-2 hover:ring-primary"
               >
-                {isVideo ? (
-                  <video src={previewSrc(m.path, siteUrl)!} muted className="size-full object-cover" />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={previewSrc(m.path, siteUrl)!} alt={m.label} loading="lazy" className="size-full object-contain" />
-                )}
+                <MediaThumb
+                  src={previewSrc(m.path, siteUrl)!}
+                  alt={m.label}
+                  video={isVideo}
+                  comb={m.folder === 'Combs' || m.folder.startsWith('Combs/')}
+                  className="aspect-square"
+                />
               </button>
             ))}
         </div>
