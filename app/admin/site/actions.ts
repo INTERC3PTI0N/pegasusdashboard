@@ -13,6 +13,9 @@ import {
   deleteMedia,
   listMedia,
   mediaPath,
+  moveMedia,
+  renameMediaFolder,
+  cleanFolder,
   updateLead,
   deleteLead,
   audit,
@@ -20,6 +23,7 @@ import {
 } from '@/lib/site/store';
 import { revalidateSite } from '@/lib/site/remote';
 import { importSiteMedia } from '@/lib/site/import-media';
+import { autoSortMedia, mediaLabels } from '@/lib/site/media-folders';
 
 type Result = { ok: true; message: string } | { ok: false; message: string };
 
@@ -89,6 +93,7 @@ const ALLOWED = /^(image\/(png|jpe?g|webp|gif|svg\+xml|avif)|video\/(mp4|webm))$
 export async function uploadMedia(formData: FormData): Promise<{ ok: boolean; message: string; paths: string[] }> {
   const admin = await requireAdmin('site');
   const files = formData.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
+  const folder = cleanFolder(formData.get('folder'));
   if (files.length === 0) return { ok: false, message: 'Choose a file to upload.', paths: [] };
 
   const paths: string[] = [];
@@ -100,10 +105,11 @@ export async function uploadMedia(formData: FormData): Promise<{ ok: boolean; me
     }
     const id = await addMedia(
       { filename: file.name.slice(0, 200), contentType: file.type, data: Buffer.from(await file.arrayBuffer()) },
-      admin.email
+      admin.email,
+      folder
     );
     paths.push(mediaPath(id));
-    await audit(admin, 'media.upload', file.name, { id, size: file.size });
+    await audit(admin, 'media.upload', file.name, { id, size: file.size, folder });
   }
   revalidatePath('/admin/media');
   const note = skipped.length ? ` Skipped ${skipped.join(', ')} (images or MP4/WebM up to 4 MB only).` : '';
@@ -124,6 +130,7 @@ export async function importWebsiteMedia(): Promise<Result> {
   const admin = await requireAdmin('site');
   try {
     const r = await importSiteMedia(admin.email);
+    await autoSortMedia();
     await audit(admin, 'media.import', 'website files', { ...r });
     revalidatePath('/admin/media');
     revalidatePath('/admin/site');
@@ -141,9 +148,47 @@ export async function importWebsiteMedia(): Promise<Result> {
   }
 }
 
+export async function moveMediaItems(ids: string[], folder: string): Promise<Result> {
+  const admin = await requireAdmin('site');
+  const clean = cleanFolder(folder);
+  const ok = ids.filter((id) => /^[0-9a-f-]{36}$/.test(id)).slice(0, 500);
+  if (ok.length === 0) return { ok: false, message: 'Select files to move.' };
+  const n = await moveMedia(ok, clean);
+  await audit(admin, 'media.move', clean || 'Unsorted', { count: n });
+  revalidatePath('/admin/media');
+  return { ok: true, message: `Moved ${n} file${n === 1 ? '' : 's'} to ${clean || 'Unsorted'}.` };
+}
+
+export async function renameFolder(from: string, to: string): Promise<Result> {
+  const admin = await requireAdmin('site');
+  const a = cleanFolder(from);
+  const b = cleanFolder(to);
+  if (!a || !b) return { ok: false, message: 'Give the folder a name.' };
+  const n = await renameMediaFolder(a, b);
+  await audit(admin, 'media.folder', `${a} → ${b}`, { count: n });
+  revalidatePath('/admin/media');
+  return { ok: true, message: `Renamed ${a} to ${b} (${n} file${n === 1 ? '' : 's'}).` };
+}
+
+/** Files the website uses keep their paths; only the library grouping changes. */
+export async function sortMediaIntoFolders(): Promise<Result> {
+  const admin = await requireAdmin('site');
+  const n = await autoSortMedia();
+  await audit(admin, 'media.sort', 'unsorted files', { count: n });
+  revalidatePath('/admin/media');
+  return { ok: true, message: n ? `Sorted ${n} file${n === 1 ? '' : 's'} into folders.` : 'Nothing left to sort automatically.' };
+}
+
 export async function listMediaForPicker() {
   await requireAdmin('site');
-  return (await listMedia()).map((m) => ({ path: mediaPath(m.id), filename: m.filename, contentType: m.contentType }));
+  const label = await mediaLabels();
+  return (await listMedia()).map((m) => ({
+    path: mediaPath(m.id),
+    filename: m.filename,
+    label: label(m.filename) ?? m.filename.split('/').pop() ?? m.filename,
+    folder: m.folder,
+    contentType: m.contentType,
+  }));
 }
 
 // ── Enquiries ───────────────────────────────────────────────────────────────

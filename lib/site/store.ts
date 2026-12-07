@@ -120,22 +120,71 @@ export interface MediaItem {
   size: number;
   createdAt: Date;
   uploadedBy: string | null;
+  /** Folder path such as "Combs/Cut & Section"; '' = unsorted. */
+  folder: string;
+}
+
+/** "combs // cut " → "combs/cut". Folders are just a path on each file, nested with "/". */
+export function cleanFolder(v: unknown): string {
+  return String(v ?? '')
+    .split('/')
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('/')
+    .slice(0, 120);
+}
+
+// Older databases predate media folders; add the column once per server instance.
+let mediaSchema: Promise<void> | undefined;
+function ensureMediaSchema() {
+  mediaSchema ??= db()`alter table media add column if not exists folder text not null default ''`
+    .then(() => undefined)
+    .catch((e) => {
+      mediaSchema = undefined;
+      throw e;
+    });
+  return mediaSchema;
 }
 
 /** Public sites reference uploads through their own /cms-media/<id> rewrite to this app. */
 export const mediaPath = (id: string) => `/cms-media/${id}`;
 
 export async function listMedia(): Promise<MediaItem[]> {
+  await ensureMediaSchema();
   return db()<MediaItem[]>`
-    select id, filename, content_type, size, created_at, uploaded_by from media order by created_at desc`;
+    select id, filename, content_type, size, created_at, uploaded_by, folder from media
+    order by folder, filename`;
 }
 
-export async function addMedia(file: { filename: string; contentType: string; data: Buffer }, actor: string) {
+export async function addMedia(
+  file: { filename: string; contentType: string; data: Buffer },
+  actor: string,
+  folder = ''
+) {
+  await ensureMediaSchema();
   const [row] = await db()<{ id: string }[]>`
-    insert into media (filename, content_type, size, data, uploaded_by)
-    values (${file.filename}, ${file.contentType}, ${file.data.length}, ${file.data}, ${actor})
+    insert into media (filename, content_type, size, data, uploaded_by, folder)
+    values (${file.filename}, ${file.contentType}, ${file.data.length}, ${file.data}, ${actor}, ${cleanFolder(folder)})
     returning id`;
   return row.id;
+}
+
+export async function moveMedia(ids: string[], folder: string): Promise<number> {
+  await ensureMediaSchema();
+  const rows = await db()`update media set folder = ${cleanFolder(folder)} where id = any(${ids}) returning id`;
+  return rows.length;
+}
+
+/** Renames a folder and everything nested in it. */
+export async function renameMediaFolder(from: string, to: string): Promise<number> {
+  await ensureMediaSchema();
+  const a = cleanFolder(from);
+  const b = cleanFolder(to);
+  const rows = await db()`
+    update media set folder = ${b} || substring(folder from ${a.length + 1})
+    where folder = ${a} or folder like ${a.replace(/[\\%_]/g, '\\$&') + '/%'}
+    returning id`;
+  return rows.length;
 }
 
 export async function getMediaFile(id: string) {

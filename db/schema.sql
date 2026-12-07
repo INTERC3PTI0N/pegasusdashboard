@@ -68,8 +68,10 @@ create table if not exists media (
   size         integer not null,
   data         bytea not null,
   created_at   timestamptz not null default now(),
-  uploaded_by  text
+  uploaded_by  text,
+  folder       text not null default ''      -- e.g. 'Combs/Cut & Section'; '' = unsorted
 );
+alter table media add column if not exists folder text not null default '';
 
 -- Brochure requests and dealer/business enquiries submitted on the public site.
 create table if not exists leads (

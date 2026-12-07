@@ -55,7 +55,11 @@ function MediaField({
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [library, setLibrary] = useState<{ path: string; filename: string; contentType: string }[] | null>(null);
+  const [library, setLibrary] = useState<
+    { path: string; filename: string; label: string; folder: string; contentType: string }[] | null
+  >(null);
+  const [folder, setFolder] = useState('');
+  const [query, setQuery] = useState('');
   const isVideo = field.type === 'video';
   const src = previewSrc(value, siteUrl);
 
@@ -109,34 +113,62 @@ function MediaField({
           {note && <p className="text-xs text-muted-foreground">{note}</p>}
         </div>
       </div>
-      {library && (
-        <div className="grid max-h-64 grid-cols-4 gap-2 overflow-y-auto rounded-md border p-2 sm:grid-cols-6">
-          {library.filter((m) => m.contentType.startsWith(isVideo ? 'video/' : 'image/')).length === 0 && (
-            <p className="col-span-full p-3 text-xs text-muted-foreground">Nothing uploaded yet.</p>
+      {library && (() => {
+        const ofType = library.filter((m) => m.contentType.startsWith(isVideo ? 'video/' : 'image/'));
+        const folders = [...new Set(ofType.map((m) => m.folder))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
+        const q = query.trim().toLowerCase();
+        const list = ofType.filter(
+          (m) =>
+            (!folder || m.folder === folder || m.folder.startsWith(folder + '/') || (folder === '__unsorted' && !m.folder)) &&
+            (folder !== '__unsorted' || !m.folder) &&
+            (!q || `${m.label} ${m.filename}`.toLowerCase().includes(q))
+        );
+        return (
+        <div className="space-y-2 rounded-md border p-2">
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label="Folder"
+              value={folder}
+              onChange={(e) => setFolder(e.target.value)}
+              className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+            >
+              <option value="">All folders</option>
+              {folders.map((f) => (
+                <option key={f || '__unsorted'} value={f || '__unsorted'}>
+                  {f ? f.split('/').join(' / ') : 'Unsorted'}
+                </option>
+              ))}
+            </select>
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-8 max-w-48 text-xs" />
+          </div>
+        <div className="grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6">
+          {list.length === 0 && (
+            <p className="col-span-full p-3 text-xs text-muted-foreground">{ofType.length ? 'No files here.' : 'Nothing uploaded yet.'}</p>
           )}
-          {library
-            .filter((m) => m.contentType.startsWith(isVideo ? 'video/' : 'image/'))
+          {list
             .map((m) => (
               <button
                 key={m.path}
                 type="button"
-                title={m.filename}
+                title={m.folder ? `${m.label} — ${m.folder}` : m.label}
                 onClick={() => {
                   onChange(m.path);
                   setLibrary(null);
                 }}
-                className="aspect-square overflow-hidden rounded border hover:ring-2 hover:ring-primary"
+                className="aspect-square overflow-hidden rounded border bg-white hover:ring-2 hover:ring-primary"
               >
                 {isVideo ? (
                   <video src={previewSrc(m.path, siteUrl)!} muted className="size-full object-cover" />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={previewSrc(m.path, siteUrl)!} alt={m.filename} className="size-full object-cover" />
+                  <img src={previewSrc(m.path, siteUrl)!} alt={m.label} loading="lazy" className="size-full object-contain" />
                 )}
               </button>
             ))}
         </div>
-      )}
+        </div>
+        );
+      })()}
     </div>
   );
 }
