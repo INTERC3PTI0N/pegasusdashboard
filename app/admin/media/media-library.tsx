@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { Upload, Copy, Trash2, Check } from 'lucide-react';
-import { uploadMedia, deleteMediaItem } from '../site/actions';
+import { Upload, Copy, Trash2, Check, Download } from 'lucide-react';
+import { uploadMedia, deleteMediaItem, importWebsiteMedia } from '../site/actions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
@@ -54,7 +54,29 @@ export function MediaLibrary({ items }: { items: Item[] }) {
         <Button disabled={pending} onClick={() => fileRef.current?.click()}>
           <Upload /> {pending ? 'Uploading…' : 'Choose files'}
         </Button>
-        {message && <p className="text-sm" role="status">{message}</p>}
+        {message && <p className="max-w-2xl text-sm" role="status">{message}</p>}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-5 py-4">
+        <div className="max-w-2xl">
+          <p className="text-sm font-medium">Website files</p>
+          <p className="text-sm text-muted-foreground">
+            Copy every image and video the website ships with into this library, and switch the site
+            content to use the library copies. Safe to run again: files already here are reused.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              setMessage('Importing website files… this can take a minute.');
+              setMessage((await importWebsiteMedia()).message);
+            })
+          }
+        >
+          <Download /> {pending ? 'Working…' : 'Import website files'}
+        </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">

@@ -3,6 +3,8 @@ import { listMedia, mediaPath } from '@/lib/site/store';
 import { MediaLibrary } from './media-library';
 
 export const dynamic = 'force-dynamic';
+// The website-files import copies ~90 files in one server action.
+export const maxDuration = 300;
 
 export default async function MediaPage() {
   await requireAdmin('site');

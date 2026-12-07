@@ -19,6 +19,7 @@ import {
   type LeadStatus,
 } from '@/lib/site/store';
 import { revalidateSite } from '@/lib/site/remote';
+import { importSiteMedia } from '@/lib/site/import-media';
 
 type Result = { ok: true; message: string } | { ok: false; message: string };
 
@@ -116,6 +117,28 @@ export async function deleteMediaItem(id: string): Promise<Result> {
   await audit(admin, 'media.delete', name, { id });
   revalidatePath('/admin/media');
   return { ok: true, message: `Deleted ${name}.` };
+}
+
+/** Copies the website's bundled images/videos into the library and points the content at them. */
+export async function importWebsiteMedia(): Promise<Result> {
+  const admin = await requireAdmin('site');
+  try {
+    const r = await importSiteMedia(admin.email);
+    await audit(admin, 'media.import', 'website files', { ...r });
+    revalidatePath('/admin/media');
+    revalidatePath('/admin/site');
+    const synced = r.blocks > 0 && (await revalidateSite());
+    const parts = [
+      `Imported ${r.imported} file${r.imported === 1 ? '' : 's'}${r.reused ? ` (${r.reused} already in the library)` : ''}.`,
+      r.blocks
+        ? `${r.blocks} section${r.blocks === 1 ? '' : 's'} now use the library copies${synced ? ' and are live' : '; the website picks them up within 5 minutes'}.`
+        : 'All site content already uses the library.',
+    ];
+    if (r.failed.length) parts.push(`Could not copy: ${r.failed.join(', ')}. Run it again to retry.`);
+    return { ok: r.failed.length === 0, message: parts.join(' ') };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'Import failed.' };
+  }
 }
 
 export async function listMediaForPicker() {

@@ -7,6 +7,7 @@ export const ACTIONS: Record<string, string> = {
   'site.restore_version': 'Restored version to draft',
   'media.upload': 'Uploaded file',
   'media.delete': 'Deleted file',
+  'media.import': 'Imported website files',
   'lead.update': 'Updated enquiry',
   'lead.delete': 'Deleted enquiry',
   'lead.export': 'Exported enquiries',
